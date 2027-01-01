@@ -1,8 +1,8 @@
 {
   "name": "foldship-edge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Cloudflare Worker for Foldship: one Notion webhook for several WordPress sites, and syncs that start on time.",
+  "description": "Cloudflare Worker for Foldship: one Notion webhook for several WordPress sites, syncs that start on time, and files in R2.",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -22,6 +22,9 @@
     "bindings": {
       "KEY": {
         "description": "Secret part of the Worker address, letters and digits only. Create one with `openssl rand -hex 24`."
+      },
+      "WAIT_SECONDS": {
+        "description": "Seconds without a change before a notification is passed on, such as 60. With 0, nothing waits."
       },
       "SITES": {
         "description": "Webhook addresses from Foldship (**Sync → Instant updates**), separated by spaces."

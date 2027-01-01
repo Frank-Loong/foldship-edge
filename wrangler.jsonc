@@ -5,4 +5,14 @@
   "compatibility_date": "2026-12-01",
   "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true },
+
+  // Seconds without a change before a notification is passed on, for example "60". With "0", nothing waits.
+  "vars": { "WAIT_SECONDS": "0" },
+  "durable_objects": {
+    "bindings": [{ "name": "WAITING", "class_name": "Waiting" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Waiting"] }],
+
+  // To keep the files of Foldship in R2, create the bucket and remove the slashes:
+  // "r2_buckets": [{ "binding": "FILES", "bucket_name": "foldship-files" }],
 }

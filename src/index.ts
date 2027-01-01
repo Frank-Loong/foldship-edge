@@ -1,15 +1,26 @@
+import { fileKey, manage, serve } from './files';
+import { forward } from './forward';
 import { parseSites, type Site } from './sites';
+import { canWait, Waiting } from './waiting';
+
+export { Waiting };
 
 export interface Env {
   /** Secret part of the address of this Worker. */
   KEY: string;
   /** Webhook addresses from the settings of Foldship, separated by white space. */
   SITES: string;
+  /** Seconds without a change before a notification is passed on. Nothing waits without it. */
+  WAIT_SECONDS?: string;
+  WAITING?: DurableObjectNamespace;
+  /** Bucket for the files of Foldship. */
+  FILES?: R2Bucket;
+  /** Address of the bucket, if it has a domain of its own. */
+  FILES_URL?: string;
 }
 
 const MIN_KEY_LENGTH = 16;
 const MAX_BODY_BYTES = 1024 * 1024;
-const WEBHOOK_TIMEOUT_MS = 10_000;
 const CRON_TIMEOUT_MS = 30_000;
 
 /** Compares in constant time, so that the key cannot be guessed piece by piece. */
@@ -20,37 +31,6 @@ async function isSame(a: string, b: string): Promise<boolean> {
     buffer => new Uint8Array(buffer)
   );
   return left.reduce((diff, byte, i) => diff | (byte ^ right[i]), 0) === 0;
-}
-
-/**
- * Passes a notification on as it is. The site checks the signature, because it has the key for it.
- *
- * @returns Whether the site has answered. A refusal is an answer, sending it again would not help.
- */
-async function forward(
-  site: Site,
-  body: ArrayBuffer,
-  signature: string | null
-): Promise<boolean> {
-  const headers = new Headers({
-    'Content-Type': 'application/json',
-    'User-Agent': 'foldship-edge',
-  });
-  if (signature) headers.set('X-Notion-Signature', signature);
-  try {
-    const { ok, status } = await fetch(site.webhook, {
-      method: 'POST',
-      headers,
-      body,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
-    });
-    if (!ok) console.error(`${site.name}: webhook answered with ${status}`);
-    return status < 500 && status !== 429;
-  } catch (error) {
-    console.error(`${site.name}: webhook failed, ${error}`);
-    return false;
-  }
 }
 
 async function runCron(site: Site): Promise<void> {
@@ -69,13 +49,30 @@ async function runCron(site: Site): Promise<void> {
   }
 }
 
+function decode(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return '';
+  }
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
-    const path = new URL(request.url).pathname.slice(1);
+    const { origin, pathname } = new URL(request.url);
+    const file = fileKey(decode(pathname.slice(1)));
+    if (file) return serve(request, env.FILES, file);
+
+    const [, secret, folder, ...name] = pathname.split('/');
     const key = env.KEY ?? '';
-    if (key.length < MIN_KEY_LENGTH || !(await isSame(path, key))) {
+    if (key.length < MIN_KEY_LENGTH || !(await isSame(secret, key))) {
       return new Response('Not found', { status: 404 });
     }
+    if (folder === 'files') {
+      const publicUrl = env.FILES_URL?.replace(/\/+$/, '') || `${origin}/files`;
+      return manage(request, env.FILES, decode(name.join('/')), publicUrl);
+    }
+    if (folder !== undefined) return new Response('Not found', { status: 404 });
     if (request.method !== 'POST') {
       return new Response('Method not allowed', {
         status: 405,
@@ -87,6 +84,18 @@ export default {
       return new Response('Too large', { status: 413 });
     }
     const signature = request.headers.get('X-Notion-Signature');
+    const wait = Number(env.WAIT_SECONDS) || 0;
+    const text = new TextDecoder().decode(body);
+    if (wait > 0 && env.WAITING && canWait(text)) {
+      const headers = new Headers({ 'X-Wait': String(wait) });
+      if (signature) headers.set('X-Notion-Signature', signature);
+      const waiting = env.WAITING.get(env.WAITING.idFromName('all'));
+      return waiting.fetch('https://waiting/', {
+        method: 'POST',
+        headers,
+        body: text,
+      });
+    }
     const answered = await Promise.all(
       parseSites(env.SITES).map(site => forward(site, body, signature))
     );
