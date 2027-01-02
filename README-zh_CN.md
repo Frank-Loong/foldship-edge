@@ -4,14 +4,14 @@
 
 # foldship-edge
 
-**[Foldship](https://github.com/Frank-Loong/Foldship) 的可选 Cloudflare Worker 边缘伴侣。**
+**[Foldship](https://github.com/Frank-Loong/Foldship) 的可选 Cloudflare Worker 工具。**
 
 基于 Cloudflare 免费套餐即可稳定服务多达 50 个 WordPress 站点：多站 Webhook 扇出、编辑防抖聚合、每 5 分钟准点触发 Cron 与 Cloudflare R2 图床托管。
 
 [![Checks](https://img.shields.io/github/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Frank-Loong/foldship-edge/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/Frank-Loong/foldship-edge)](LICENSE)
 
-[一键部署](#部署步骤) · [编辑防抖](#编辑防抖聚合) · [Cloudflare R2 图床](#将图片与附件托管到-cloudflare-r2) · [Foldship 全家桶](#foldship-全家桶) · [English](README.md)
+[部署步骤](#部署步骤) · [编辑防抖](#编辑防抖聚合) · [Cloudflare R2 图床](#将图片与附件托管到-cloudflare-r2) · [Foldship 生态](#foldship-生态) · [English](README.md)
 
 </div>
 
@@ -34,7 +34,7 @@
 
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Frank-Loong/foldship-edge)
 
-   按提示填写两项环境变量：
+   按提示填写两项密钥（Secrets）：
 
    | 名称    | 说明                                                                              |
    | ------- | --------------------------------------------------------------------------------- |
@@ -88,13 +88,13 @@ https://foldship-edge.<你的子域>.workers.dev/<KEY>/files
 - 如果源站前方挂有防火墙或安全插件，请放行 `/wp-json/foldship/` 和 `/wp-cron.php`。
 - 如需调整定时触发频率，修改 `wrangler.jsonc` 中的 `crons` 即可。
 
-## Foldship 全家桶
+## Foldship 生态
 
-| 项目                                                                  | 适用场景                                                    | 解决什么问题                                                                                               |
-| --------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [**Foldship**](https://github.com/Frank-Loong/Foldship)               | WordPress 站点                                              | 零运维主力插件：上传一个 ZIP 即享 Gutenberg/HTML、WooCommerce、5 大 SEO、Polylang/WPML 与 MCP AI 发布。    |
-| [**foldship-engine**](https://github.com/Frank-Loong/foldship-engine) | Hugo、Astro、VitePress、Ghost，或连不上 Notion 的 WP 服务器 | 零依赖单一 Go 二进制，复用同款 10 视图渲染内核，支持 GitHub Actions、Cron 或本地运行。                     |
-| **foldship-edge**（本仓库）                                           | 多站 WordPress 共用连接、低流量站点或 R2 图床               | 可选的 Cloudflare Worker 边缘伴侣：多站 Webhook 分发、编辑防抖、每 5 分钟 Cron 与 Cloudflare R2 图床托管。 |
+| 项目                                                                  | 适用场景                                                    | 解决什么问题                                                                                                           |
+| --------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [**Foldship**](https://github.com/Frank-Loong/Foldship)               | WordPress 站点                                              | 完整的 WordPress 插件：上传 ZIP 即可使用，内置 Gutenberg/HTML、WooCommerce、5 款 SEO 插件、Polylang/WPML 和 MCP 支持。 |
+| [**foldship-engine**](https://github.com/Frank-Loong/foldship-engine) | Hugo、Astro、VitePress、Ghost，或连不上 Notion 的 WP 服务器 | 零依赖单一 Go 二进制，复用同款 10 视图渲染内核，支持 GitHub Actions、Cron 或本地运行。                                 |
+| **foldship-edge**（本仓库）                                           | 多站 WordPress 共用连接、低流量站点或 R2 图床               | 可选的 Cloudflare Worker 工具：多站 Webhook 分发、编辑防抖、每 5 分钟 Cron 与 Cloudflare R2 图床托管。                 |
 
 ## 本地开发
 
