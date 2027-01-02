@@ -4,7 +4,7 @@
 
 [Foldship](https://github.com/Frank-Loong/Foldship) 是把 Notion 内容发布到 WordPress 的插件，这是它的一个 Cloudflare Worker 小帮手。不装它，Foldship 照样能用。它适合四种情况：
 
-- **几个网站共用一个 Notion 集成**：每条变更通知只收一次，再转发给所有网站。
+- **几个网站共用一个 Notion 连接**：每条变更通知只收一次，再转发给所有网站。
 - **网站访问少，同步总是晚到**：WordPress 要有人访问才会执行定时任务。Worker 每 5 分钟请求一次各网站的 `wp-cron.php`。
 - **一个页面会连着改很多次**：Worker 可以等页面安静一分钟，再通知网站一次。
 - **图片太占服务器空间**：Worker 可以把图片存进 Cloudflare R2，并从那里提供访问。
@@ -25,7 +25,7 @@
    | `KEY`   | Worker 地址中保密的部分，至少 16 个字母或数字，可以用 `openssl rand -hex 24` 生成 |
    | `SITES` | 第 1 步复制的地址，用空格隔开                                                     |
 
-3. 在 Notion 集成的设置中新建 Webhook 订阅，地址填 `https://foldship-edge.<你的子域>.workers.dev/<KEY>`。
+3. 在 Notion 的「开发者连接 → 你的连接 → Webhooks」中新建订阅，地址填 `https://foldship-edge.<你的子域>.workers.dev/<KEY>`。
 4. Notion 会发来验证令牌，各网站的 Foldship 里都能看到。把它粘贴回 Notion。
 
 以后要加网站，先把地址加进 `SITES`，在已有令牌的网站上点**重新接收**，然后在 Notion 中新建一个订阅，并删除旧的。

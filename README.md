@@ -4,7 +4,7 @@ English | [简体中文](README-zh_CN.md)
 
 A small Cloudflare Worker for [Foldship](https://github.com/Frank-Loong/Foldship), the WordPress plugin that publishes Notion content. Foldship works without it. It helps in four cases:
 
-- **Several sites use the same Notion integration.** The Worker receives each change notification once and passes it on to all of them.
+- **Several sites use the same Notion connection.** The Worker receives each change notification once and passes it on to all of them.
 - **Syncs start late on a quiet site.** WordPress only runs scheduled tasks when someone visits. The Worker calls `wp-cron.php` of every site every five minutes.
 - **You edit a page many times in a row.** The Worker can wait until a page has been quiet for a minute, and then tell your sites once.
 - **Images take up space on your server.** The Worker can keep them in Cloudflare R2 and deliver them from there.
@@ -25,7 +25,7 @@ The last two are off until you turn them on. The Worker needs no Notion key. Eac
    | `KEY`   | The secret part of the Worker address: at least 16 letters and digits, such as `openssl rand -hex 24` |
    | `SITES` | The addresses from step 1, separated by spaces                                                        |
 
-3. In the settings of your Notion integration, create a webhook subscription with the address `https://foldship-edge.<your subdomain>.workers.dev/<KEY>`.
+3. In Notion, open **Developer connections → your connection → Webhooks** and create a webhook subscription with the address `https://foldship-edge.<your subdomain>.workers.dev/<KEY>`.
 4. Notion sends a verification token, which appears in Foldship on every site. Paste it back into Notion.
 
 To add a site later, add its address to `SITES`, create a new subscription in Notion, and delete the old one. Before that, click **Receive a new one** in Foldship on the sites that already have a token.
