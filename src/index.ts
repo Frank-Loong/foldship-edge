@@ -40,7 +40,7 @@ async function runCron(site: Site): Promise<void> {
       redirect: 'manual',
       signal: AbortSignal.timeout(CRON_TIMEOUT_MS),
     });
-    if (!ok) console.error(`${site.name}: wp-cron.php answered with ${status}`);
+    if (!ok) console.error(`${site.name}: wp-cron.php returned HTTP ${status}`);
   } catch (error) {
     // WordPress finishes its tasks even when nobody waits for the answer.
     if ((error as Error).name !== 'TimeoutError') {
@@ -81,7 +81,7 @@ export default {
     }
     const body = await request.arrayBuffer();
     if (body.byteLength > MAX_BODY_BYTES) {
-      return new Response('Too large', { status: 413 });
+      return new Response('Payload too large', { status: 413 });
     }
     const signature = request.headers.get('X-Notion-Signature');
     const wait = Number(env.WAIT_SECONDS) || 0;

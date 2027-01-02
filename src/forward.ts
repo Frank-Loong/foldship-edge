@@ -25,7 +25,7 @@ export async function forward(
       redirect: 'manual',
       signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
-    if (!ok) console.error(`${site.name}: webhook answered with ${status}`);
+    if (!ok) console.error(`${site.name}: webhook returned HTTP ${status}`);
     return status < 500 && status !== 429;
   } catch (error) {
     console.error(`${site.name}: webhook failed, ${error}`);

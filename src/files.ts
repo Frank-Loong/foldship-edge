@@ -13,14 +13,16 @@ export async function manage(
   publicUrl: string
 ): Promise<Response> {
   if (!bucket) {
-    return json(501, { error: 'The Worker has no R2 bucket' });
+    return json(501, { error: 'R2 bucket binding (FILES) is not configured' });
   }
   if (request.method === 'DELETE') {
     await bucket.delete(name);
     return json(200, {});
   }
   if (request.method !== 'PUT' || !request.body || /^$|\//.test(name)) {
-    return json(400, { error: 'Send a file with PUT' });
+    return json(400, {
+      error: 'Expected a PUT request with a file body and filename',
+    });
   }
   // A new folder for every file, so that nothing is ever replaced and browsers can keep it.
   const key = `${crypto.randomUUID()}/${name}`;

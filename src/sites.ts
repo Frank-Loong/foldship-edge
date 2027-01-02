@@ -18,7 +18,9 @@ export function parseSites(list: string | undefined): Site[] {
     .forEach((webhook, index) => {
       const home = WEBHOOK.exec(webhook)?.[1];
       if (!home) {
-        console.error(`SITES: entry ${index + 1} is not a webhook address`);
+        console.error(
+          `SITES: entry ${index + 1} is not a valid Foldship webhook URL`
+        );
         return;
       }
       sites.set(webhook, {
