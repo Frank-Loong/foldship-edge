@@ -1,94 +1,109 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/Frank-Loong/Foldship/main/assets/icon.svg" width="84" height="84" alt="Foldship">
+
 # foldship-edge
 
-[English](README.md) | 简体中文
+**[Foldship](https://github.com/Frank-Loong/Foldship) 的可选 Cloudflare Worker 边缘伴侣。**
 
-[Foldship](https://github.com/Frank-Loong/Foldship) 是把 Notion 内容发布到 WordPress 的插件，这是它的一个 Cloudflare Worker 小帮手。不装它，Foldship 照样能用。它适合四种情况：
+基于 Cloudflare 免费套餐即可稳定服务多达 50 个 WordPress 站点：多站 Webhook 扇出、编辑防抖聚合、每 5 分钟准点触发 Cron 与 Cloudflare R2 图床托管。
 
-- **几个网站共用一个 Notion 连接**：每条变更通知只收一次，再转发给所有网站。
-- **网站访问少，同步总是晚到**：WordPress 要有人访问才会执行定时任务。Worker 每 5 分钟请求一次各网站的 `wp-cron.php`。
-- **一个页面会连着改很多次**：Worker 可以等页面安静一分钟，再通知网站一次。
-- **图片太占服务器空间**：Worker 可以把图片存进 Cloudflare R2，并从那里提供访问。
+[![Checks](https://img.shields.io/github/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Frank-Loong/foldship-edge/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Frank-Loong/foldship-edge)](LICENSE)
 
-后两项默认关闭，需要自己打开。Worker 不需要 Notion 密钥。签名仍由各网站自己检查，内容也由各网站直接从 Notion 读取。Cloudflare 免费套餐可以带动 50 个以内的网站。
+[一键部署](#部署步骤) · [编辑防抖](#编辑防抖聚合) · [Cloudflare R2 图床](#将图片与附件托管到-cloudflare-r2) · [Foldship 全家桶](#foldship-全家桶) · [English](README.md)
 
-## 安装
+</div>
 
-1. 在每个 WordPress 网站打开 **Foldship → 同步**，开启**接收 Notion 的变更通知**，复制里面的地址。地址必须以 `https://` 开头。
-2. 部署 Worker：
+> [!NOTE]
+> [Foldship](https://github.com/Frank-Loong/Foldship) WordPress 插件本身完全独立运行，不依赖任何外部服务。仅当你遇到下面四种场景时，才需要部署 `foldship-edge`。
+
+## 适用场景
+
+- **多站点共用同一个 Notion 连接**：边缘端统一接收一次 Notion Webhook，自动分发给所有 WordPress 站点。
+- **低流量站点定时同步延迟**：WordPress 内置的 `WP-Cron` 依赖访客触发，Worker 每 5 分钟自动请求各站点的 `wp-cron.php`，保证同步准点运行。
+- **高频连续编辑防抖**（可选）：在 Notion 连续修改同一篇文章时，等待页面安静一分钟（如 `WAIT_SECONDS = 60`）再合并通知一次，避免反复触发同步。
+- **Cloudflare R2 图床卸载**（可选）：将新同步的图片与附件直接存入你自己的 **Cloudflare R2** 存储桶并从边缘分发，不占 WordPress 源站磁盘。
+
+后两项默认关闭，按需开启。Worker 本身**不需要你的 Notion API 令牌**——每条 Webhook 的 HMAC-SHA256 签名仍由各 WordPress 站点自行校验，页面内容也继续由各站点直接向 Notion 拉取。
+
+## 部署步骤
+
+1. 在每个 WordPress 站点打开「**Foldship → 同步**」，开启**接收 Notion 的变更通知**并复制 Webhook URL（必须为 `https://`）。
+2. 一键部署到你自己的 Cloudflare 账号：
 
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Frank-Loong/foldship-edge)
 
-   需要填两项：
+   按提示填写两项环境变量：
 
-   | 名称    | 内容                                                                              |
+   | 名称    | 说明                                                                              |
    | ------- | --------------------------------------------------------------------------------- |
-   | `KEY`   | Worker 地址中保密的部分，至少 16 个字母或数字，可以用 `openssl rand -hex 24` 生成 |
-   | `SITES` | 第 1 步复制的地址，用空格隔开                                                     |
+   | `KEY`   | Worker 回调路径的随机密钥（至少 16 位字母数字，可用 `openssl rand -hex 24` 生成） |
+   | `SITES` | 第 1 步复制的全部 Foldship Webhook URL，用空格分隔                                |
 
-3. 在 Notion 的「开发者连接 → 你的连接 → Webhooks」中新建订阅，地址填 `https://foldship-edge.<你的子域>.workers.dev/<KEY>`。
-4. Notion 会发来验证令牌，各网站的 Foldship 里都能看到。把它粘贴回 Notion。
+3. 打开 Notion「**开发者连接 → 你的连接 → Webhooks**」，新建订阅并填写 `https://foldship-edge.<你的子域>.workers.dev/<KEY>`。
+4. Notion 会立即发送验证令牌，每个站点的 Foldship 设置页都会自动捕获并显示该令牌；将其复制粘贴回 Notion 完成验证即可。
 
-以后要加网站，先把地址加进 `SITES`，在已有令牌的网站上点**重新接收**，然后在 Notion 中新建一个订阅，并删除旧的。
+后续新增站点时：将新站点的 Webhook URL 追加到 `SITES`，先在已有站点的 Foldship 页面点击**重新接收**，再到 Notion 新建一条 Webhook 订阅并删除旧订阅。
 
 <details>
-<summary>用命令行部署</summary>
+<summary>使用 Wrangler 命令行部署</summary>
 
 ```bash
 git clone https://github.com/Frank-Loong/foldship-edge && cd foldship-edge && npm install
-```
-
-```bash
 npx wrangler secret put KEY
-```
-
-```bash
 npx wrangler secret put SITES
-```
-
-```bash
 npm run deploy
 ```
 
 </details>
 
-## 等编辑结束再通知
+## 编辑防抖聚合
 
-把 `WAIT_SECONDS` 在 `wrangler.jsonc` 里设为秒数，例如 `60`，然后重新部署。每次改动都会重新计时，但最多等五倍的时间，所以整天都在改的页面也会更新。网站打不开时，Worker 会留着通知，在大约一天内反复重试。
+在 `wrangler.jsonc` 中将 `WAIT_SECONDS` 设为等待秒数（例如 `60`）后重新部署。每次新改动都会重新开始倒计时，但最长不超过 `5 × WAIT_SECONDS`，确保全天持续编辑的页面依然会按时更新。如果某个 WordPress 站点暂时不可达，Worker 会暂存通知并在约 24 小时内自动重试。
 
-## 把图片和文件存进 R2
+## 将图片与附件托管到 Cloudflare R2
 
-先在 Cloudflare 账号里启用 R2，然后创建一个桶：
+在 Cloudflare 控制台启用 R2 后，创建一个存储桶：
 
 ```bash
 npx wrangler r2 bucket create foldship-files
 ```
 
-去掉 `wrangler.jsonc` 中 `r2_buckets` 前面的斜杠，重新部署，再把下面的地址填进 Foldship（2.12 及以上版本）的**内容 → 新文件存到 Cloudflare R2**：
+取消注释 `wrangler.jsonc` 中的 `r2_buckets` 配置并重新部署，然后将下面的接口地址填入 Foldship（**2.12 及以上版本**）的「**内容 → 新文件存到 Cloudflare R2**」：
 
 ```text
 https://foldship-edge.<你的子域>.workers.dev/<KEY>/files
 ```
 
-之后的新文件都会进桶。媒体库里仍能看到它们，在那里删除，R2 里的文件也会一起删掉。WordPress 不会为这些图片生成小尺寸，建议同时打开**压缩新图片**。已有的文件不会搬动。
+此后新同步的媒体文件会直接存入 R2。它们依然会出现在 WordPress 媒体库中，在媒体库里删除也会同步清理 R2 中的文件。由于 WordPress 不会为外置图片生成多规格缩略图，建议同时开启 Foldship 的**压缩新图片**。已有文件保持在原位置不变。
 
-文件的地址是 `https://foldship-edge.<你的子域>.workers.dev/files/…`。如果给 Worker 绑了域名，并在 Foldship 里填这个域名，文件就会用它。如果桶有自己的域名，就在 `vars` 里加上 `"FILES_URL": "https://img.example.com"`。最好一开始就定下来，因为已发布的文章会一直用保存时的地址。
+默认情况下，文件访问地址为 `https://foldship-edge.<你的子域>.workers.dev/files/…`。如果为 Worker 绑定了自定义域名并在 Foldship 中填写该域名，文件链接会自动切换为自定义域名；如果 R2 存储桶配置了独立自定义域名，可在 `wrangler.jsonc` 的 `vars` 中添加 `"FILES_URL": "https://img.example.com"`。建议在正式同步前定好域名，因为已发布文章会沿用入库时保存的链接。
 
-## 说明
+## 使用须知
 
-- 没有设置 `WAIT_SECONDS` 时，如果某个网站暂时打不开，Worker 会向 Notion 返回错误，Notion 在大约一天内会重新发送。其他网站可能因此收到两次，只是多读一次页面，没有影响。
-- 网站拒绝通知时，原因会显示在 Foldship 的**同步**页面。Worker 的日志里也有：`npx wrangler tail`。
-- Foldship 里的**只允许这些 IP** 请留空，因为通知现在来自 Cloudflare。
-- 网站前面如果有防火墙，要放行 `/wp-json/foldship/` 和 `/wp-cron.php`。
-- 想换触发间隔，改 `wrangler.jsonc` 里的 `crons`。
+- 未开启 `WAIT_SECONDS` 时，若某个目标站点暂时宕机，Worker 会向 Notion 返回错误，由 Notion 在约 24 小时内重试投递；其余正常站点即使再次收到通知也只是重新检查一次，不会产生副作用。
+- 站点拒绝通知时，具体原因会直接显示在「**Foldship → 同步**」页面，也可以通过 `npx wrangler tail` 查看 Worker 实时日志。
+- 由于 Webhook 请求改为经由 Cloudflare 边缘节点发出，请将 Foldship 中的**只允许这些 IP** 留空。
+- 如果源站前方挂有防火墙或安全插件，请放行 `/wp-json/foldship/` 和 `/wp-cron.php`。
+- 如需调整定时触发频率，修改 `wrangler.jsonc` 中的 `crons` 即可。
 
-## 开发
+## Foldship 全家桶
+
+| 项目                                                                  | 适用场景                                                    | 解决什么问题                                                                                               |
+| --------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [**Foldship**](https://github.com/Frank-Loong/Foldship)               | WordPress 站点                                              | 零运维主力插件：上传一个 ZIP 即享 Gutenberg/HTML、WooCommerce、5 大 SEO、Polylang/WPML 与 MCP AI 发布。    |
+| [**foldship-engine**](https://github.com/Frank-Loong/foldship-engine) | Hugo、Astro、VitePress、Ghost，或连不上 Notion 的 WP 服务器 | 零依赖单一 Go 二进制，复用同款 10 视图渲染内核，支持 GitHub Actions、Cron 或本地运行。                     |
+| **foldship-edge**（本仓库）                                           | 多站 WordPress 共用连接、低流量站点或 R2 图床               | 可选的 Cloudflare Worker 边缘伴侣：多站 Webhook 分发、编辑防抖、每 5 分钟 Cron 与 Cloudflare R2 图床托管。 |
+
+## 本地开发
 
 ```bash
 npm run check
 ```
 
-会检查格式和类型、运行测试并构建。运行 `npm run dev` 前，先把 `.dev.vars.example` 复制为 `.dev.vars` 并填好。
+依次执行 Prettier 格式检查、TypeScript 类型检查、单元测试与 Worker 构建。本地调试 `npm run dev` 前，先将 `.dev.vars.example` 复制为 `.dev.vars` 并填好变量。
 
 ## 许可证
 
-[GPL-3.0-or-later](LICENSE)
+[GPL-3.0-or-later](LICENSE) © Frank-Loong.
